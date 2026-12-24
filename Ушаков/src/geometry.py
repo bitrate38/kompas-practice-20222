@@ -37,11 +37,12 @@ def section_contour(profile: Profile) -> list[Point2D]:
     """
     w = _require_positive(profile.width_mm, "width_mm")
     h = _require_positive(profile.height_mm, "height_mm")
-    t = _require_positive(profile.thickness_mm, "thickness_mm")
+    if profile.kind != "rect":
+        t = _require_positive(profile.thickness_mm, "thickness_mm")
     hw, hh = w / 2.0, h / 2.0
 
     if profile.kind == "rect":
-        if t > min(w, h):
+        if profile.thickness_mm is not None and _require_positive(profile.thickness_mm, "thickness_mm") > min(w, h):
             raise DataError("Для rect thickness_mm не должен превышать габарит")
         pts: list[Point2D] = [
             (-hw, -hh),

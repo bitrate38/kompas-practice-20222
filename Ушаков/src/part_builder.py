@@ -12,8 +12,8 @@ from .kompas_api import KompasContext, create_part, save_document
 from .models import Beam, Point2D, Point3D, Profile
 
 DEFAULT_TEMPLATE_LENGTH_MM = 1000.0
-REQUIRED_LINE_VARS = ("width", "height", "thickness", "length")
-REQUIRED_SPLINE_VARS = ("width", "height", "thickness", "span")
+REQUIRED_LINE_VARS = ("width", "height", "length")
+REQUIRED_SPLINE_VARS = ("width", "height", "span")
 
 
 @dataclass(frozen=True)
@@ -27,8 +27,9 @@ def _profile_variables(profile: Profile) -> dict[str, float]:
     variables: dict[str, float] = {
         "width": float(profile.width_mm),
         "height": float(profile.height_mm),
-        "thickness": float(profile.thickness_mm),
     }
+    if profile.kind != "rect":
+        variables["thickness"] = float(profile.thickness_mm)
     if profile.web_thickness_mm is not None:
         variables["web_thickness"] = float(profile.web_thickness_mm)
     return variables
@@ -37,6 +38,8 @@ def _profile_variables(profile: Profile) -> dict[str, float]:
 def _write_mock_artifact(out_path: str | Path, payload: dict[str, Any]) -> Path:
     abs_path = Path(out_path).resolve()
     abs_path.parent.mkdir(parents=True, exist_ok=True)
+    if abs_path.exists():
+        raise BuildError(f"Файл уже существует: {abs_path}")
     abs_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return abs_path
 

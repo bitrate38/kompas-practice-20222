@@ -1,0 +1,73 @@
+{
+  "application": "КОМПАС-3D v25 Учебная версия (Не для коммерческого использования)",
+  "models": {
+    "ibeam_100x200__line.m3d": {
+      "variables": {
+        "width": 100.0,
+        "height": 200.0,
+        "thickness": 8.0,
+        "web_thickness": 5.0,
+        "length": 1000.0
+      },
+      "body_bounds_mm": [
+        -50.0,
+        -100.0,
+        0.0,
+        50.0,
+        100.0,
+        1000.0
+      ]
+    },
+    "ibeam_100x200__line_L725.m3d": {
+      "variables": {
+        "width": 100.0,
+        "height": 200.0,
+        "thickness": 8.0,
+        "web_thickness": 5.0,
+        "length": 725.0
+      },
+      "body_bounds_mm": [
+        -50.0,
+        -100.0,
+        0.0,
+        50.0,
+        100.0,
+        725.0
+      ]
+    },
+    "ibeam_100x200__spline__S1.m3d": {
+      "variables": {
+        "width": 100.0,
+        "height": 200.0,
+        "thickness": 8.0,
+        "web_thickness": 5.0,
+        "span": 1000.0
+      },
+      "body_bounds_mm": [
+        966.6666666666666,
+        -106.10938576665842,
+        721.9453071166705,
+        2033.3333333333337,
+        211.80339887498926,
+        1089.4427190999913
+      ]
+    },
+    "ibeam_120x200__line.m3d": {
+      "variables": {
+        "width": 120.0,
+        "height": 200.0,
+        "thickness": 8.0,
+        "web_thickness": 5.0,
+        "length": 1000.0
+      },
+      "body_bounds_mm": [
+        -60.0,
+        -100.0,
+        0.0,
+        60.0,
+        100.0,
+        1000.0
+      ]
+    }
+  }
+}

@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.errors import DataError
+from src.errors import DataError, BuildError
 from src.geometry import section_contour
 from src.kompas_api import connect, get_part_variables, set_part_variable_and_rebuild
 from src.models import Beam, Profile, library_key
@@ -74,6 +74,32 @@ class PartBuilderMockTests(unittest.TestCase):
             for key in REQUIRED_SPLINE_VARS:
                 self.assertIn(key, vars_map)
             self.assertAlmostEqual(vars_map["span"], 1000.0, places=6)
+
+
+    def test_rect_without_thickness(self):
+        profile = Profile("rect_80","rect",80,40)
+        beam = Beam("S","rect_80","spline",((0,0,0),(500,10,5),(1000,0,0)))
+        with tempfile.TemporaryDirectory() as tmp:
+            a = build_line_template(self.ctx,profile,Path(tmp)/"line.m3d")
+            b = build_spline_part(self.ctx,profile,beam,Path(tmp)/"spline.m3d")
+            for item in (a,b):
+                self.assertNotIn("thickness",item.variables)
+                self.assertEqual(item.variables["width"],80)
+
+    def test_missing_thickness_for_ibeam(self):
+        with self.assertRaises(DataError):
+            section_contour(Profile("i","ibeam",100,200))
+
+    def test_no_false_rebuild(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"beam.m3d"
+            build_line_template(self.ctx,self.ibeam,path)
+            for name,value in [("length",-1),("width",120),("length",float("nan"))]:
+                with self.assertRaises(BuildError):
+                    set_part_variable_and_rebuild(self.ctx,path,name,value)
+            with self.assertRaises(BuildError):
+                build_line_template(self.ctx,self.ibeam,path)
+            self.assertEqual(get_part_variables(self.ctx,path)["length"],1000)
 
 
 if __name__ == "__main__":

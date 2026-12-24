@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from dataclasses import dataclass
@@ -36,6 +37,14 @@ def _resolve_kompas_bin() -> str:
         r"C:\Program Files\ASCON\KOMPAS-3D v25\Bin",
         r"C:\Program Files\ASCON\KOMPAS-3D v25 Study\Bin",
     ]
+    if sys.platform == "win32":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"CLSID\{8C3719B5-0DF2-4C12-9CA8-3AF4827A3BBB}\LocalServer32") as key:
+                exe = winreg.QueryValueEx(key, "")[0].strip('"')
+                candidates.insert(0, str(Path(exe).parent))
+        except OSError:
+            pass
     for path in candidates:
         if os.path.isdir(path):
             return path
@@ -115,17 +124,18 @@ def save_document(ctx: KompasContext, doc: Any, out_path: str | Path) -> Path:
     if ctx.is_mock:
         return abs_path
 
-    # Если файл с этим путём уже открыт в другой вкладке, закрываем его, иначе SaveAs вернёт False
+    # Не закрываем чужие документы и не перезаписываем результаты.
     docs = ctx.app.GetDocuments()
     existing = docs.GetItemByFilePath(str(abs_path))
-    if existing is not None:
-        close_document(ctx, existing)
+    if existing is not None or abs_path.exists():
+        raise BuildError(f"Укажите новый путь для сохранения: {abs_path}")
 
     if not doc.SaveAs(str(abs_path)):
         raise BuildError(
             f"Не удалось сохранить документ в {abs_path}. "
             "Проверьте права доступа и состояние открытых вкладок КОМПАС-3D."
         )
+    close_document(ctx, doc)
     return abs_path
 
 
@@ -172,6 +182,10 @@ def set_part_variable_and_rebuild(
     if not abs_path.is_file():
         raise BuildError(f"Файл детали не найден: {abs_path}")
 
+    if name != "length":
+        raise BuildError("Для изменения сечения или траектории создайте новую деталь по Profile и Beam")
+    if type(value) not in (int,float) or not math.isfinite(value) or value <= 0:
+        raise BuildError("Длина должна быть положительным конечным числом")
     if ctx.is_mock:
         data = json.loads(abs_path.read_text(encoding="utf-8"))
         variables = data.setdefault("variables", {})
@@ -182,6 +196,8 @@ def set_part_variable_and_rebuild(
         return
 
     doc, opened_here = _open_part_document(ctx, abs_path, read_only=False)
+    if not opened_here:
+        raise BuildError("Закройте редактируемую копию перед изменением длины")
     try:
         doc3d = ctx.ksapi.IKompasDocument3D(doc)
         part = doc3d.GetTopPart()
@@ -198,11 +214,24 @@ def set_part_variable_and_rebuild(
         var.SetValue(float(value))
         part.RebuildModel(True)
         doc3d.RebuildDocument()
+        bounds = _body_bounds(ctx,part)
+        if not math.isclose(bounds[5]-bounds[2], value, rel_tol=0, abs_tol=0.001):
+            raise BuildError("После перестроения длина тела не соответствует переменной length")
         if not doc.Save():
             raise BuildError(f"Не удалось сохранить перестроенную деталь: {abs_path}")
     finally:
         if opened_here:
             close_document(ctx, doc)
+
+
+def _body_bounds(ctx, part):
+    bodies = ctx.ksapi.IFeature(part).GetResultBodies()
+    if not bodies or len(bodies) != 1 or not bodies[0].IsSolid():
+        raise BuildError("Ожидалось одно твёрдое тело")
+    ok, *bounds = bodies[0].GetGabarit(0.,0.,0.,0.,0.,0.)
+    if not ok or len(bounds) != 6 or not all(math.isfinite(x) for x in bounds):
+        raise BuildError("Ошибка измерения тела")
+    return tuple(bounds)
 
 
 def get_part_gabarit(ctx: KompasContext, part_path: str | Path) -> tuple[float, float, float, float, float, float]:
@@ -223,10 +252,7 @@ def get_part_gabarit(ctx: KompasContext, part_path: str | Path) -> tuple[float, 
     try:
         doc3d = ctx.ksapi.IKompasDocument3D(doc)
         part = doc3d.GetTopPart()
-        ok, x1, y1, z1, x2, y2, z2 = part.GetGabarit(True, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-        if not ok:
-            raise BuildError(f"Не удалось вычислить габарит детали: {abs_path}")
-        return (x1, y1, z1, x2, y2, z2)
+        return _body_bounds(ctx, part)
     finally:
         if opened_here:
             close_document(ctx, doc)

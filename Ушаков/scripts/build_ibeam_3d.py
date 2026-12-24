@@ -1,5 +1,7 @@
 import shutil
+from dataclasses import replace
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,10 +36,10 @@ def main() -> None:
         web_thickness_mm=5.0,
     )
 
-    out_dir = ROOT / "output"
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     ctx = connect()
+    out_dir = ROOT.parent / "Модели" / ("Имитация" if ctx.is_mock else "Повторы") / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    out_dir.mkdir(parents=True)
     mode = "MOCK" if ctx.is_mock else "KOMPAS-3D v25"
     print(f"Режим работы: {mode}")
 
@@ -56,6 +58,11 @@ def main() -> None:
     print(f"Копия после length=725: {test_copy}")
     print("Переменные:", get_part_variables(ctx, test_copy))
     print("Габарит (L=725):", _fmt_gabarit(g_after))
+
+    # Контрольный вариант с новым сечением, без изменения исходного шаблона.
+    wider = replace(profile, id="ibeam_120x200", width_mm=120.0)
+    result = build_line_template(ctx, wider, out_dir / "ibeam_120x200__line.m3d")
+    print("Контроль ширины:", _fmt_gabarit(get_part_gabarit(ctx, result.path)))
 
     # 3. Сплайновая двутавровая балка S1
     spline_beam = Beam(

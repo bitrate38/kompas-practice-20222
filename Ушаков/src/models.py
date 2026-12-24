@@ -17,7 +17,7 @@ class Profile:
     kind: ProfileKind
     width_mm: float
     height_mm: float
-    thickness_mm: float
+    thickness_mm: float | None = None
     web_thickness_mm: float | None = None
 
 
